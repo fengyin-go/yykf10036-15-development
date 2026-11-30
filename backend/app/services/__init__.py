@@ -13,6 +13,8 @@ from app.services.insurance import InsuranceService
 from app.services.transportation import TransportationService
 from app.services.photogrammetry import PhotogrammetryService
 from app.services.research import ResearchService
+from app.services.research_credential import ResearchCredentialService
+from app.services.archive_citation import ArchiveCitationService
 from app.services.loan_manage import LoanManageService
 from app.services.expert_review import ExpertReviewService
 from app.services.archive_doc import ArchiveDocService
@@ -35,6 +37,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "transportation": TransportationService(),
     "photogrammetry": PhotogrammetryService(),
     "research": ResearchService(),
+    "research_credential": ResearchCredentialService(),
+    "archive_citation": ArchiveCitationService(),
     "loan_manage": LoanManageService(),
     "expert_review": ExpertReviewService(),
     "archive_doc": ArchiveDocService(),

@@ -124,3 +124,60 @@ def expert_plan_revision(relic_name: str) -> dict[str, Any]:
         raise HTTPException(404, "必需模块不存在或方法未实现")
     result = svc.suggest_plan_revision(relic_name)
     return result
+
+
+@router.get("/credential-scope/{credential_no}")
+def credential_scope(credential_no: str) -> dict[str, Any]:
+    """研究调阅凭据→当前有效范围：新的访问一律按当下资格校验。"""
+    svc = service_for("research_credential")
+    if not svc or not hasattr(svc, 'find_by_no'):
+        raise HTTPException(404, "凭据模块不存在或方法未实现")
+    credential = svc.find_by_no(credential_no)
+    if credential is None:
+        raise HTTPException(404, f"调阅凭据{credential_no}不存在")
+    return svc.scope_snapshot(credential)
+
+
+@router.get("/closure-receipt/{research_id}")
+def closure_receipt(research_id: int) -> dict[str, Any]:
+    """研究结题→回执回查：已办结课题当时批准的档案编号及页码（历史证据）。"""
+    research_svc = service_for("research")
+    citation_svc = service_for("archive_citation")
+    if not research_svc or not citation_svc:
+        raise HTTPException(404, "必需模块不存在")
+    research = research_svc.get_entry(research_id)
+    if research is None:
+        raise HTTPException(404, f"研究课题 {research_id} 不存在")
+    citations = [
+        {"引用编号": row.get("引用编号"), "档案编号": row.get("档案编号"),
+         "引用页码": row.get("引用页码"), "凭据编号": row.get("凭据编号"),
+         "核准快照": row.get("核准快照"), "引用状态": row.get("status")}
+        for row in citation_svc.citations_of(str(research.get("研究课题", "")))
+    ]
+    return {"研究课题": research.get("研究课题"), "课题组": research.get("课题组"),
+            "课题状态": research.get("status"), "结题回执": research.get("结题回执", []),
+            "引用记录": citations}
+
+
+@router.get("/archive-todos/{archive_no}")
+def archive_todos(archive_no: str) -> dict[str, Any]:
+    """档案待办：凭据收回后回写的补授权需求。"""
+    svc = service_for("archive_doc")
+    if not svc or not hasattr(svc, 'archive_todos'):
+        raise HTTPException(404, "档案模块不存在或方法未实现")
+    archive = svc.find_by_no(archive_no)
+    if archive is None:
+        raise HTTPException(404, f"档案{archive_no}不存在")
+    return {"档案编号": archive_no, "待办事项": svc.archive_todos(archive_no)}
+
+
+@router.get("/archive-closures/{archive_no}")
+def archive_closures(archive_no: str) -> dict[str, Any]:
+    """档案归档责任核算：按课题组归集实际结题办理记录，不把其他组误算进去。"""
+    svc = service_for("archive_doc")
+    if not svc or not hasattr(svc, 'closure_records'):
+        raise HTTPException(404, "档案模块不存在或方法未实现")
+    archive = svc.find_by_no(archive_no)
+    if archive is None:
+        raise HTTPException(404, f"档案{archive_no}不存在")
+    return svc.closure_records(archive_no)

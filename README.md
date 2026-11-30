@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              20个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -60,7 +60,9 @@ npm run dev
 | 保险登记 | `insurance` | 保险单 | 保险单号、承保文物、保额 |
 | 运输记录 | `transportation` | 运输单 | 运输编号、文物名称、起运地点 |
 | 影像采集 | `photogrammetry` | 采集记录 | 采集对象、采集方式、分辨率 |
-| 研究记录 | `research` | 研究课题 | 研究课题、研究文物、研究人员 |
+| 研究记录 | `research` | 研究课题 | 研究课题、研究文物、课题组 |
+| 研究调阅凭据 | `research_credential` | 调阅凭据 | 凭据编号、课题组、关联档案、获准页码 |
+| 档案引用 | `archive_citation` | 引用记录 | 引用编号、研究课题、档案编号、引用页码、凭据编号 |
 | 借展管理 | `loan_manage` | 借展单 | 借展单位、借展文物、借展期限 |
 | 专家会审 | `expert_review` | 会审记录 | 会审主题、参与专家、会审日期 |
 | 档案归档 | `archive_doc` | 档案 | 档案编号、档案类型、关联文物 |
@@ -77,3 +79,16 @@ npm run dev
 - 后端各业务模块位于 `backend/app/services/`，业务字段及动作由各服务声明。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 需要补充参数的动作（如收回页码）经动作接口的 `remark` 字段传入，服务在 `run_action` 签名里声明 `remark` 即由路由自动透传。
+
+## 受控调阅与结题引用
+
+档案归档在原有“办理调阅”之外，新增按课题申请受控调阅的权限入口：
+
+1. **研究调阅凭据**（`research_credential`）：档案员按课题组签发，指明获准打开的档案编号、页码范围（如 `1-4`）和用途；页码授权有误时可“收回页码/恢复页码”（按页）或“收回凭据”（整体）。
+2. **档案引用**（`archive_citation`）：课题组凭有效凭据办理正式引用，登记时按当下资格校验（凭据已核准、组档相符、页码在有效范围内），并留存核准快照；旁组持他人凭据引用属于越权提交，登记即拒。
+3. **结题校验**（`research`）：课题须先“提交结题”进入结题办理中，再“结题归档”。结题时重新检验全部受控引用，失效引用转“待补授权”并回写档案待办，结题拦下；全部通过才生成结题回执，回执只含当下核验通过的档案编号及页码。
+4. **历史与当下分离**：已办结的结题引用可随时回查当时批准的档案编号及页码（`GET /api/cross/closure-receipt/{课题id}`），新的访问仍按凭据当下资格校验（`GET /api/cross/credential-scope/{凭据编号}`）。
+5. **归档责任**：凭据收回后补授权需求回写档案待办（`GET /api/cross/archive-todos/{档案编号}`），档案员依据实际结题办理记录按课题组核算归档责任（`GET /api/cross/archive-closures/{档案编号}`），不把其他组误算进去。
+
+验收场景测试：`cd backend && .venv/bin/python -m unittest discover -s tests` —— 两个研究组共用同件纺织品（ARCH-0007），甲组获准调阅 1 至 4 页并在结题办理中被收回第 4 页，乙组尝试引用同页被拦，随后核对实际可办与历史证据。

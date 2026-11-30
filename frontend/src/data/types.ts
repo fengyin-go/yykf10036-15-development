@@ -18,6 +18,8 @@ export type ModuleMeta = {
   actions: string[]
   actionTargets: Record<string, string>
   metrics: string[]
+  /** 需要补充参数的动作：动作名 → 输入提示，参数随 remark 提交 */
+  actionParams?: Record<string, string>
 }
 
 export type PageResult = {
